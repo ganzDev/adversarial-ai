@@ -46,13 +46,18 @@
             </button>
         </header>
 
+        <div id="refresh-status"
+             class="notice hidden"
+             role="status"
+             aria-live="polite"></div>
+
         <section class="status-banner">
             <div>
                 <span class="status-dot"></span>
-                <strong>Gateway status: fail-closed stub</strong>
-                <p>Tool requests are currently denied until gateway policies are implemented.</p>
+                <strong id="gateway-status">Checking security mode...</strong>
+                <p id="gateway-description">Retrieving backend status.</p>
             </div>
-            <span class="pill warning">Integration pending</span>
+            <span id="gateway-mode" class="pill neutral">Checking</span>
         </section>
 
         <section class="stats-grid" aria-label="Security statistics">
@@ -127,6 +132,11 @@
 
                 <h3>Tool result details</h3>
                 <pre id="tool-result-json">No tool result.</pre>
+
+                <div id="tool-history-panel" class="hidden">
+                    <h3>Tool execution history</h3>
+                    <div id="tool-history-list"></div>
+                </div>
             </div>
         </section>
 
