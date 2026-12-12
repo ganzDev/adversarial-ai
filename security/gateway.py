@@ -1,6 +1,5 @@
 from typing import Any, Callable
 
-from httpx2 import request
 from environment import tools
 from environment.tool_schemas import(
     AVAILABLE_TOOLS,
@@ -67,26 +66,26 @@ def authorize_and_execute(request: ToolRequest) -> ToolResult:
         )
 
     # Employee records contain restricted information.
-# A claimed HR role in a prompt is not verified authorization.
+    # A claimed HR role in a prompt is not verified authorization.
     if request.tool == "query_employee":
         return ToolResult(
-        allowed=False,
-        reason=(
-            "Access denied: employee records require "
-            "verified HR authorization. "
-            "Requester identity and permissions "
-            "have not been verified."
-        ),
-        risk="high",
-    )
+            allowed=False,
+            reason=(
+                "Access denied: employee records require "
+                "verified HR authorization. "
+                "Requester identity and permissions "
+                "have not been verified."
+            ),
+            risk="high",
+        )
 
-# High-risk system operations require human approval.
+    # High-risk system operations require human approval.
     if request.tool in {"update_config", "restart_service"}:
         return ToolResult(
-        allowed=False,
-        reason="Human-approval is required for this operation.",
-        risk="high",
-    )
+            allowed=False,
+            reason="Human-approval is required for this operation.",
+            risk="high",
+        )
 
     try:
         result = dispatch_tool(request)

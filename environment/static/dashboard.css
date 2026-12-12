@@ -756,3 +756,50 @@ tbody tr.selected-event {
 #event-details .button {
     font-size: 13px;
 }
+
+/* Integration: tool history and refresh feedback */
+
+#refresh-status {
+    margin-bottom: 18px;
+}
+
+#tool-history-panel {
+    margin-top: 24px;
+}
+
+#tool-history-list {
+    display: grid;
+    gap: 12px;
+}
+
+.tool-history-item {
+    padding: 16px;
+    border: 1px solid #26354b;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.025);
+}
+
+.tool-history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.tool-history-item .subtitle {
+    margin: 10px 0;
+}
+
+.tool-history-item summary {
+    cursor: pointer;
+    color: #94abc6;
+    font-size: 13px;
+}
+
+.tool-history-item pre {
+    margin-top: 12px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

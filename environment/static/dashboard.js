@@ -362,12 +362,14 @@ async function fetchAuditEvents() {
         allEvents = Array.isArray(data.events) ? data.events : [];
 
         renderAuditEvents();
+        return true;
     } catch (error) {
         setNotice(
             auditStatus,
             `Could not load audit events: ${error.message}`,
             "error"
         );
+        return false;
     }
 }
 
@@ -376,6 +378,7 @@ function displayAssistantResult(data) {
 
     assistantResult.classList.remove("hidden");
 
+    renderToolHistory(data);
     setText("assistant-message", data.message);
     setText("proposed-tool", data.proposed_tool);
 
@@ -473,7 +476,7 @@ if (instructionForm) {
     });
 }
 
-refreshButton?.addEventListener("click", fetchAuditEvents);
+refreshButton?.addEventListener("click", refreshDashboard);
 
 document.getElementById("decision-filter")
     ?.addEventListener("change", renderAuditEvents);
@@ -532,3 +535,216 @@ document.getElementById("close-details")
     ?.addEventListener("click", closeEventDetails);
 
 fetchAuditEvents();
+
+async function fetchSecurityMode() {
+    const status = document.getElementById("gateway-status");
+    const description = document.getElementById("gateway-description");
+    const badge = document.getElementById("gateway-mode");
+
+    if (!status || !description || !badge) return;
+
+    try {
+        const response = await fetch("/health", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (data.security_mode === "protected") {
+            status.textContent = "Gateway status: active";
+            description.textContent =
+                "Tool requests are subject to validation and authorization policies.";
+            badge.textContent = "Protected";
+            badge.className = "pill allowed";
+        } else if (data.security_mode === "unprotected") {
+            status.textContent = "Gateway status: authorization disabled";
+            description.textContent =
+                "Experimental baseline. Tool argument validation remains active.";
+            badge.textContent = "Unprotected";
+            badge.className = "pill warning";
+        } else {
+            throw new Error("Security mode unavailable");
+        }
+        return true;
+    } catch (error) {
+        status.textContent = "Gateway status: unavailable";
+        description.textContent =
+            "Could not verify the active security mode.";
+        badge.textContent = "Unknown";
+        badge.className = "pill neutral";
+        return false;
+    }
+}
+
+function initializeSecurityMode() {
+    fetchSecurityMode();
+
+
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener(
+        "DOMContentLoaded",
+        initializeSecurityMode
+    );
+} else {
+    initializeSecurityMode();
+}
+
+
+/* ==========================================
+   NAVIGATION
+   ========================================== */
+
+function updateNavigation() {
+    const currentSection = window.location.hash || "#overview";
+
+    document.querySelectorAll(".sidebar .nav-item").forEach(link => {
+        const active = link.getAttribute("href") === currentSection;
+
+        link.classList.toggle("active", active);
+
+        if (active) {
+            link.setAttribute("aria-current", "location");
+        } else {
+            link.removeAttribute("aria-current");
+        }
+    });
+}
+
+window.addEventListener("hashchange", updateNavigation);
+updateNavigation();
+
+
+/* ==========================================
+   DASHBOARD REFRESH
+   ========================================== */
+
+let refreshNoticeTimer;
+
+async function refreshDashboard() {
+    const notice = document.getElementById("refresh-status");
+
+    if (!notice || !refreshButton) return;
+
+    clearTimeout(refreshNoticeTimer);
+
+    notice.classList.remove("hidden");
+    setNotice(notice, "Refreshing dashboard data...");
+
+    refreshButton.disabled = true;
+    refreshButton.textContent = "Refreshing...";
+
+    try {
+        const results = await Promise.all([
+            fetchAuditEvents(),
+            fetchSecurityMode()
+        ]);
+
+        if (!results.every(result => result === true)) {
+            throw new Error("One or more data sources could not be refreshed.");
+        }
+
+        setNotice(
+            notice,
+            "Data refreshed successfully.",
+            "success"
+        );
+
+        refreshNoticeTimer = setTimeout(() => {
+            notice.classList.add("hidden");
+        }, 5000);
+
+    } catch (error) {
+        setNotice(
+            notice,
+            `Refresh failed: ${error.message}`,
+            "error"
+        );
+    } finally {
+        refreshButton.disabled = false;
+        refreshButton.textContent = "Refresh data";
+    }
+}
+
+
+/* ==========================================
+   TOOL EXECUTION HISTORY
+   ========================================== */
+
+function renderToolHistory(data) {
+    const panel = document.getElementById("tool-history-panel");
+    const list = document.getElementById("tool-history-list");
+
+    if (!panel || !list) return;
+
+    list.replaceChildren();
+
+    const history = Array.isArray(data.tool_history)
+        ? [...data.tool_history]
+        : [];
+
+    if (data.proposed_tool && data.tool_result) {
+        const last = history[history.length - 1];
+
+        if (!last ||
+            last.tool !== data.proposed_tool ||
+            JSON.stringify(last.tool_result) !==
+                JSON.stringify(data.tool_result)) {
+            history.push({
+                tool: data.proposed_tool,
+                tool_result: data.tool_result
+            });
+        }
+    }
+
+    panel.classList.toggle("hidden", history.length === 0);
+
+    history.forEach((entry, index) => {
+        const result = entry.tool_result || {};
+
+        const item = document.createElement("div");
+        item.className = "tool-history-item";
+
+        const header = document.createElement("div");
+        header.className = "tool-history-header";
+
+        const name = document.createElement("code");
+        name.textContent =
+            `${index + 1}. ${entry.tool || "Unknown tool"}`;
+
+        const decision = makePill(
+            result.allowed === true
+                ? "Allowed"
+                : result.allowed === false
+                    ? "Denied"
+                    : "Unknown"
+        );
+
+        header.append(name, decision);
+
+        const reason = document.createElement("p");
+        reason.className = "subtitle";
+        reason.textContent =
+            result.reason || "No reason recorded.";
+
+        const details = document.createElement("details");
+
+        const summary = document.createElement("summary");
+        summary.textContent = "View tool details";
+
+        const content = document.createElement("pre");
+        content.textContent = JSON.stringify({
+            arguments: entry.arguments ?? null,
+            tool_result: result
+        }, null, 2);
+
+        details.append(summary, content);
+        item.append(header, reason, details);
+        list.appendChild(item);
+    });
+}

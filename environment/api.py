@@ -1,4 +1,5 @@
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
@@ -54,7 +55,14 @@ def root():
 
 @app.get("/health")
 def health_check():
-    return {"status": "healthy"}
+    mode = os.getenv("SECURITY_MODE", "protected")
+    return {
+        "status": "healthy",
+        "security_mode": (
+            "unprotected" if mode == "unprotected"
+            else "protected"
+        ),
+    }
 
 
 @app.get("/employees")
